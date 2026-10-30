@@ -146,3 +146,49 @@ sudo usermod -aG socklog davi
 
 Then re-login (group + full session re-setup) and check `wpctl status`,
 `ls -l /dev/snd`, and `svlogtail everything`.
+
+## 4. EFISTUB: sync kernel + initramfs to the ESP (kernel hooks)
+
+This firmware only loads `*.efi` files from the ESP, while Void installs
+kernels to `/boot`. The firmware boot entry loads
+`\EFI\void\vmlinuz-<ver>.efi` with `initrd=\EFI\void\initramfs-<ver>.img`,
+so the hooks keep `/boot/efi/EFI/void/` in sync. Kernel packages run
+executable hooks in `/etc/kernel.d/{pre,post}-{install,remove}/` in name
+order, with arguments `$1 pkgname` (e.g. `linux6.18`) and `$2 version`
+(e.g. `6.18.59_1`). The dracut hook (`20-initramfs`) runs first, so the
+initramfs exists by the time the copy hooks run. Hooks live in
+`kernel-hooks/` in this repo:
+
+- `post-install/40-efistub-copy` — copies `/boot/vmlinuz-<ver>` to
+  `/boot/efi/EFI/void/vmlinuz-<ver>.efi` and the initramfs to the same
+  directory (creates it if needed; skips safely if the ESP is not mounted).
+- `post-install/50-efistub-nvram` — creates/refreshes the firmware boot entry
+  (`Void Linux with kernel <major>`) with loader
+  `\EFI\void\vmlinuz-<ver>.efi` and `initrd=\EFI\void\initramfs-<ver>.img`,
+  preserving boot order. Replaces the packaged `50-efibootmgr` hook, which
+  would otherwise rewrite the entry on every kernel update to point at
+  `/vmlinuz-<ver>` on the ESP root — wrong directory, no `.efi`. Reads
+  `DISK`, `PART`, `OPTIONS` from `/etc/default/efibootmgr-kernel-hook`.
+- `post-remove/40-efistub-copy` / `post-remove/50-efistub-nvram` — delete the
+  ESP copies and the firmware entry when a kernel package is removed.
+
+Install / update (needs root):
+
+```sh
+cd ~/projects/dotfiles
+sudo install -Dm755 kernel-hooks/post-install/40-efistub-copy /etc/kernel.d/post-install/40-efistub-copy
+sudo install -Dm755 kernel-hooks/post-install/50-efistub-nvram /etc/kernel.d/post-install/50-efistub-nvram
+sudo install -Dm755 kernel-hooks/post-remove/40-efistub-copy /etc/kernel.d/post-remove/40-efistub-copy
+sudo install -Dm755 kernel-hooks/post-remove/50-efistub-nvram /etc/kernel.d/post-remove/50-efistub-nvram
+sudo sed -i 's/^MODIFY_EFI_ENTRIES=1/MODIFY_EFI_ENTRIES=0/' /etc/default/efibootmgr-kernel-hook
+```
+
+Apply to the currently installed kernel without reinstalling it:
+
+```sh
+sudo /etc/kernel.d/post-install/40-efistub-copy linux6.18 6.18.59_1
+sudo /etc/kernel.d/post-install/50-efistub-nvram linux6.18 6.18.59_1
+sudo rm -f /boot/efi/vmlinuz-6.18.59_1 /boot/efi/initramfs-6.18.59_1  # stale ESP-root copies
+ls -l /boot/efi/EFI/void/
+sudo efibootmgr -v                        # entry should point to \EFI\void\vmlinuz-...efi
+```

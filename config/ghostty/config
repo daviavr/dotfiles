@@ -1,3 +1,4 @@
 font-size = 14
 theme = noctalia
 font-family = CaskaydiaCove Nerd Font Mono
+confirm-close-surface = false
