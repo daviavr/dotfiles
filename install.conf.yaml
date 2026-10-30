@@ -16,7 +16,15 @@
       glob: true
       path: config/*
       relink: true
-      exclude: [ config/Code, config/systemd ]
+      exclude: [ config/Code, config/systemd, config/service ]
+    # turnstiled user services (runit backend): glob matches only files at
+    # config/service/<name>/<file>, so no directory-level symlinks and no
+    # runsv supervise/ runtime dirs in the repo. See docs/void-postinstall-guide.md.
+    ~/.config/service/:
+      create: true
+      glob: true
+      path: config/service/*/*
+      exclude: [config/service/*/supervise, config/service/*/supervise/*]
     ~/.config/systemd/user/:
       create: true
       glob: true
@@ -27,7 +35,3 @@
       glob: true
       path: vscode/*
       relink: true
-- shell:
-    - [systemctl --user daemon-reload, Reloading systemd user units]
-    - command: for unit in config/systemd/user/*.service; do systemctl --user enable "$(basename "$unit")"; done
-      description: Enabling systemd user services

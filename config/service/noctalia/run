@@ -1,0 +1,29 @@
+#!/bin/sh
+# Noctalia must start after niri. turnstiled launches user services at
+# login, before the compositor exists, and WAYLAND_DISPLAY is not part of
+# the login environment. Wait for niri's IPC socket and derive the display
+# from it: niri.wayland-1.1234.sock -> wayland-1.
+
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+
+# noctalia dies without the session bus
+while [ ! -S "$runtime/bus" ]; do
+	sleep 1
+done
+
+while :; do
+	sock=$(ls "$runtime"/niri.wayland-*.sock 2>/dev/null | head -n 1)
+	[ -n "$sock" ] && [ -S "$sock" ] && break
+	sleep 1
+done
+
+name=${sock##*/}
+name=${name#niri.}
+WAYLAND_DISPLAY=${name%.*.sock}
+export WAYLAND_DISPLAY
+
+while [ ! -S "$runtime/$WAYLAND_DISPLAY" ]; do
+	sleep 1
+done
+
+exec chpst -e "$TURNSTILE_ENV_DIR" /usr/bin/noctalia

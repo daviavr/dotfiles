@@ -1,0 +1,2 @@
+# runit runtime state, never track
+config/service/*/supervise/

@@ -407,7 +407,6 @@ disable_mipmaps = false
 external_ip_enabled = false
 font_family = "sans-serif"
 input_borders = true
-launch_apps_as_systemd_services = true
 launch_apps_custom_command = ""
 niri_overview_type_to_launch_enabled = true
 offline_mode = false
@@ -604,12 +603,12 @@ source = "builtin"
 wallpaper_scheme = "m3-tonal-spot"
 
     [theme.templates]
-    builtin_ids = [ "gtk3", "gtk4", "ghostty", "kcolorscheme", "niri", "qt" ]
+    builtin_ids = [ "gtk3", "gtk4", "kcolorscheme", "niri", "qt" ]
     community_ids = [ "steam" ]
     enable_community_templates = true
 
 [theme_templates]
-applied_builtin_ids = "ghostty gtk3 gtk4 kcolorscheme niri qt"
+applied_builtin_ids = "gtk3 gtk4 kcolorscheme niri qt"
 
 [wallpaper_panel]
 flatten = false
