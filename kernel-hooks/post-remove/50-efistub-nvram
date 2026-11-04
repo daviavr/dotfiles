@@ -1,0 +1,40 @@
+#!/bin/sh
+# Delete the firmware boot entry when the kernel package is removed.
+# If another kernel from the same series remains, point the entry at it instead.
+# Companion to post-install/50-efistub-nvram.
+# Arguments: $1 pkgname, $2 version.
+
+PKGNAME="$1"
+VERSION="$2"
+ROOT="${ROOTDIR:-}"
+ESP="$ROOT/boot/efi/EFI/void"
+major="${PKGNAME#linux}"
+label="Void Linux with kernel ${major}"
+loader="\\EFI\\void\\vmlinuz-${VERSION}.efi"
+
+# An entry for a newer kernel in the same series must be left alone.
+hexnum=$(efibootmgr -v | LABEL="$label" LOADER="$loader" awk '
+    index($0, ENVIRON["LABEL"]) && index($0, ENVIRON["LOADER"]) {
+        print substr($0, 5, 4)
+        exit
+    }
+')
+[ -n "$hexnum" ] || exit 0
+
+remaining=$(
+    for kernel in "$ESP"/vmlinuz-"$major".*.efi; do
+        [ -f "$kernel" ] || continue
+        name="${kernel##*/}"
+        candidate="${name#vmlinuz-}"
+        candidate="${candidate%.efi}"
+        [ -f "$ESP/initramfs-$candidate.img" ] || continue
+        printf '%s\n' "$candidate"
+    done | sort -V | tail -n 1
+)
+
+if [ -n "$remaining" ]; then
+    "$(dirname "$0")/../post-install/50-efistub-nvram" "$PKGNAME" "$remaining"
+else
+    efibootmgr -Bq -b "$hexnum"
+fi
+exit 0

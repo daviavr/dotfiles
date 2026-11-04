@@ -1,0 +1,22 @@
+#!/bin/sh
+# Copy the freshly installed kernel + initramfs to the ESP.
+# The firmware only loads *.efi files from /boot/efi, but Void generates
+# them in /boot. Runs after 20-initramfs (dracut), so the initramfs exists.
+# Arguments: $1 pkgname, $2 version.
+set -eu
+
+VERSION="$2"
+ROOT="${ROOTDIR:-}"
+ESP="$ROOT/boot/efi/EFI/void"
+
+mountpoint -q "$ROOT/boot/efi" || { echo "efistub-copy: ESP not mounted, skipping" >&2; exit 0; }
+
+install -d "$ESP"
+
+install -m 0644 \
+    "$ROOT/boot/vmlinuz-$VERSION" \
+    "$ESP/vmlinuz-$VERSION.efi"
+
+install -m 0644 \
+    "$ROOT/boot/initramfs-$VERSION.img" \
+    "$ESP/initramfs-$VERSION.img"

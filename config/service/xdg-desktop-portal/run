@@ -1,3 +1,25 @@
 #!/bin/sh
+# turnstiled starts user services before niri. Backends are activated by D-Bus,
+# so publish the compositor environment before the frontend accepts requests.
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+
+while :; do
+	sock=$(ls "$runtime"/niri.wayland-*.sock 2>/dev/null | head -n 1)
+	[ -n "$sock" ] && [ -S "$sock" ] && break
+	sleep 1
+done
+
+name=${sock##*/}
+name=${name#niri.}
+WAYLAND_DISPLAY=${name%.*.sock}
+XDG_CURRENT_DESKTOP=niri
+export WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+
+while [ ! -S "$runtime/$WAYLAND_DISPLAY" ]; do
+	sleep 1
+done
+
+dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+
 # Absolute path: turnstiled services get a minimal PATH without /usr/libexec.
 exec chpst -e "$TURNSTILE_ENV_DIR" /usr/libexec/xdg-desktop-portal

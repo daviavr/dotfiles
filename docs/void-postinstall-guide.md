@@ -162,15 +162,21 @@ initramfs exists by the time the copy hooks run. Hooks live in
 - `post-install/40-efistub-copy` — copies `/boot/vmlinuz-<ver>` to
   `/boot/efi/EFI/void/vmlinuz-<ver>.efi` and the initramfs to the same
   directory (creates it if needed; skips safely if the ESP is not mounted).
-- `post-install/50-efistub-nvram` — creates/refreshes the firmware boot entry
+- `post-install/50-efistub-nvram` — creates/recreates the firmware boot entry
   (`Void Linux with kernel <major>`) with loader
   `\EFI\void\vmlinuz-<ver>.efi` and `initrd=\EFI\void\initramfs-<ver>.img`,
-  preserving boot order. Replaces the packaged `50-efibootmgr` hook, which
-  would otherwise rewrite the entry on every kernel update to point at
-  `/vmlinuz-<ver>` on the ESP root — wrong directory, no `.efi`. Reads
-  `DISK`, `PART`, `OPTIONS` from `/etc/default/efibootmgr-kernel-hook`.
+  preserving its boot-order position even if its boot number changes. Skips
+  NVRAM changes if the ESP or copied files are unavailable. Replaces the
+  packaged `50-efibootmgr` hook, which would otherwise rewrite the entry on
+  every kernel update to point at `/vmlinuz-<ver>` on the ESP root — wrong
+  directory, no `.efi`. Reads `DISK`, `PART`, `OPTIONS` from
+  `/etc/default/efibootmgr-kernel-hook`.
 - `post-remove/40-efistub-copy` / `post-remove/50-efistub-nvram` — delete the
-  ESP copies and the firmware entry when a kernel package is removed.
+  ESP copies and update the firmware entry when a kernel package is removed.
+  The NVRAM hook only touches an entry pointing at the removed version: it
+  recreates the entry for the latest remaining kernel in the same series, or
+  deletes it when none remain. Entries for other series are left alone, so old
+  kernels can be removed safely after a major upgrade.
 
 Install / update (needs root):
 

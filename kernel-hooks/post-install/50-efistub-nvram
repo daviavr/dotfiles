@@ -1,0 +1,64 @@
+#!/bin/sh
+# Create/refresh the firmware boot entry for the just-installed kernel.
+# Replaces the packaged 50-efibootmgr hook (disable that one with
+# MODIFY_EFI_ENTRIES=0 in /etc/default/efibootmgr-kernel-hook): it hardcodes
+# a loader path without the .efi suffix this firmware requires.
+# Reads DISK, PART and OPTIONS from /etc/default/efibootmgr-kernel-hook.
+# Arguments: $1 pkgname, $2 version.
+set -eu
+
+PKGNAME="$1"
+VERSION="$2"
+ROOT="${ROOTDIR:-}"
+ESP="$ROOT/boot/efi/EFI/void"
+
+. "$ROOT/etc/default/efibootmgr-kernel-hook"
+
+major="${PKGNAME#linux}"
+label="Void Linux with kernel ${major}"
+loader="\\EFI\\void\\vmlinuz-${VERSION}.efi"
+options="${OPTIONS:-} initrd=\\EFI\\void\\initramfs-${VERSION}.img"
+
+mountpoint -q "$ROOT/boot/efi" || { echo "efistub-nvram: ESP not mounted, skipping" >&2; exit 0; }
+if [ ! -f "$ESP/vmlinuz-$VERSION.efi" ] || [ ! -f "$ESP/initramfs-$VERSION.img" ]; then
+    echo "efistub-nvram: kernel or initramfs missing from ESP, skipping" >&2
+    exit 0
+fi
+
+args=""
+[ -n "${DISK:-}" ] && args="-d $DISK"
+[ -n "${PART:-}" ] && args="$args -p $PART"
+
+find_entry() {
+    efibootmgr | awk -v label="$label" '
+        substr($0, length($0) - length(label)) == " " label {
+            print substr($0, 5, 4)
+            exit
+        }
+    '
+}
+
+hexnum=$(find_entry)
+bootorder=""
+if [ -n "$hexnum" ]; then
+    bootorder=$(efibootmgr | grep '^BootOrder: ' | cut -c12-)
+    efibootmgr -Bq -b "$hexnum"
+fi
+
+efibootmgr -qc $args -L "$label" -l "$loader" -u "$options"
+
+# The recreated entry may have a new number; put it where the old entry was.
+if [ -n "$bootorder" ]; then
+    new_hexnum=$(find_entry)
+    [ -n "$new_hexnum" ] || { echo "efistub-nvram: recreated entry not found" >&2; exit 1; }
+
+    updated_bootorder=""
+    old_ifs=$IFS
+    IFS=,
+    for bootnum in $bootorder; do
+        [ "$bootnum" = "$hexnum" ] && bootnum="$new_hexnum"
+        updated_bootorder="${updated_bootorder:+$updated_bootorder,}$bootnum"
+    done
+    IFS=$old_ifs
+    efibootmgr -qo "$updated_bootorder"
+fi

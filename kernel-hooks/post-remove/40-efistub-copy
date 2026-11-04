@@ -1,0 +1,9 @@
+#!/bin/sh
+# Remove this kernel's ESP copies when its package is removed.
+# Arguments: $1 pkgname, $2 version.
+
+VERSION="$2"
+ROOT="${ROOTDIR:-}"
+ESP="$ROOT/boot/efi/EFI/void"
+
+rm -f "$ESP/vmlinuz-$VERSION.efi" "$ESP/initramfs-$VERSION.img"

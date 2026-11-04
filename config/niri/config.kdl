@@ -5,7 +5,7 @@
 
 
 switch-events {
-    lid-close { spawn "systemctl" "suspend-then-hibernate"; }
+    lid-close { spawn "/usr/sbin/noctalia" "msg" "session" "lock-and-suspend"; }
 }
 
 cursor {
@@ -14,7 +14,8 @@ cursor {
 
 // swayidle runs as a systemd user service: ~/.config/systemd/user/swayidle.service
 
-spawn-at-startup "fcitx5"
+spawn-at-startup "/usr/sbin/noctalia"
+spawn-at-startup "/usr/sbin/fcitx5"
 
 // Input device configuration.
 // Find the full list of options on the wiki:
@@ -211,9 +212,70 @@ screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 // https://niri-wm.github.io/niri/Configuration:-Window-Rules
 
 // Open the Librewolf picture-in-picture player as floating by default.
+// Picture-in-Picture (Firefox / Zen / Chromium-based)
 window-rule {
-    match app-id=r#"librewolf$"# title="^Picture-in-Picture$"
+    match title="Picture-in-Picture"
     open-floating true
+    open-focused false
+    default-floating-position x=16 y=16 relative-to="bottom-right"
+    default-column-width { fixed 360; }
+}
+
+window-rule {
+    match app-id="re.sonny.Junction"
+    open-floating true
+    open-focused true
+}
+
+window-rule {
+    match app-id="steam" title=r#"^notificationtoasts_\d+_desktop$"#
+    open-floating true
+    open-focused false
+    default-floating-position x=2 y=5 relative-to="top-right"
+    default-column-width { fixed 360; }
+    block-out-from "screen-capture"
+}
+
+// Volume mixer
+window-rule {
+    match app-id="org.pulseaudio.pavucontrol"
+    open-floating true
+    default-column-width { fixed 800; }
+    default-window-height { fixed 600; }
+}
+
+// Calculator
+window-rule {
+    match app-id="org.gnome.Calculator"
+    open-floating true
+    default-column-width { fixed 400; }
+}
+
+// Bitwarden / password manager
+window-rule {
+    match app-id=r#"^(com.bitwarden.desktop|Bitwarden)$"#
+    open-floating true
+    block-out-from "screen-capture"
+}
+
+// GNOME file picker / portals (GTK file chooser)
+window-rule {
+    match app-id="org.gtk.gtk4.Settings.FileChooser"
+    open-floating true
+    default-column-width { fixed 1000; }
+    default-window-height { fixed 700; }
+}
+
+// Bluetooth manager
+window-rule {
+    match app-id=r#"^\.blueman-manager-wrapped$|^blueman-manager$"#
+    open-floating true
+    default-column-width { fixed 800; }
+}
+
+window-rule {
+    match app-id=r#"^(com.bitwarden.desktop|org.keepassxc.KeePassXC)$"#
+    block-out-from "screen-capture"
 }
 
 binds {
