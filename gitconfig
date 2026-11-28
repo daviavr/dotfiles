@@ -1,5 +1,6 @@
 [core]
         sshCommand = ssh -F ~/.ssh/config
+	editor = nvim
 [user]
 	email = daviavr@gmail.com
 	name = Davi Reis

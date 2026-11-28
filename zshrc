@@ -23,3 +23,4 @@ antidote load
 
 # mise
 (( $+commands[mise] )) && eval "$(mise activate zsh)"
+(( $+commands[fzf] )) && eval "$(fzf --zsh)"

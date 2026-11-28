@@ -1,0 +1,37 @@
+#!/bin/sh
+# gcr ssh-agent (gcr4): keys are held by gcr's secret storage and passphrases
+# are prompted via gcr-prompter. gcr 4.4 rewrote the agent as a proxy around
+# a `-D` ssh-agent child (internal socket at <base dir>/.ssh); with
+# `-d <base dir>` clients use <base dir>/ssh. Extra ssh-agent flags can go
+# after `--` (e.g. `-- -t 1h`).
+# WARNING: running this by hand with the same -d unlinks the service's
+# socket file and breaks the running agent — recover with
+# `sv restart ~/.config/service/gcr-ssh-agent`.
+
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+SSH_AUTH_SOCK=$runtime/gcr/ssh
+#export SSH_AUTH_SOCK
+
+# Prompts go over the session bus and gcr-ssh-agent reads
+# DBUS_SESSION_BUS_ADDRESS from its own environment. Wait until the env dir
+# is filled in before starting: chpst -e below only passes along variables
+# that already exist at exec time. Same pattern as xdg-desktop-portal
+# waiting for the compositor instead of racing it.
+while [ ! -s "$TURNSTILE_ENV_DIR/DBUS_SESSION_BUS_ADDRESS" ]; do
+	sleep 1
+done
+
+# Publish the socket like the dbus service does with the bus address (env
+# dir) and like xdg-desktop-portal does with WAYLAND_DISPLAY (D-Bus
+# activation environment).
+if [ -d "$TURNSTILE_ENV_DIR" ]; then
+	echo "$SSH_AUTH_SOCK" > "$TURNSTILE_ENV_DIR"/SSH_AUTH_SOCK
+fi
+dbus-update-activation-environment SSH_AUTH_SOCK
+
+mkdir -p "$runtime/gcr"
+# sv restart leaves the socket behind and the proxy would fail to listen.
+#rm -f "$SSH_AUTH_SOCK"
+
+# Absolute path: turnstiled services get a minimal PATH without /usr/libexec.
+exec chpst -e "$TURNSTILE_ENV_DIR" /usr/libexec/gcr-ssh-agent -d "$runtime/gcr"

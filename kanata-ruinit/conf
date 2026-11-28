@@ -1,0 +1,3 @@
+KANATA_BIN="$(which kanata)"
+CONFIG_FILE="/etc/kanata/config.kbd"
+RUN_USER="kanata"

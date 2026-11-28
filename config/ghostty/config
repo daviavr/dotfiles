@@ -1,3 +1,4 @@
 font-size = 15
 theme = noctalia
 font-family = CaskaydiaCove Nerd Font Mono
+shell-integration-features = ssh-env,ssh-terminfo
