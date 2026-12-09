@@ -1,5 +1,5 @@
 # kimi-code
-export PATH="$HOME/.kimi-code/bin:$HOME/.local/bin:$PATH"
+export PATH="$HOME/.kimi-code/bin:$HOME/.local/bin:$HOME/.local/scripts:$PATH"
 
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 zstyle ':completion:*' menu select
