@@ -1,29 +1,73 @@
 {
-  "gruvboxMaterial.darkContrast": "hard",
   "errorLens.enabled": true,
   "errorLens.enabledDiagnosticLevels": ["error", "warning", "info", "hint"],
   "window.titleBarStyle": "custom",
   "telemetry.telemetryLevel": "off",
   "editor.minimap.enabled": false,
-  "editor.fontFamily": "CaskaydiaCove NF",
+  "editor.fontFamily": "CaskaydiaCove Nerd Font Mono",
   "editor.fontLigatures": false,
-  "editor.fontSize": 16,
+  "editor.fontSize": 15,
   "editor.lineNumbers": "relative",
-
   "explorer.compactFolders": false,
   "workbench.editor.labelFormat": "short",
-  "workbench.colorTheme": "Gruvbox Material Dark",
+  "workbench.colorTheme": "Gruvbox Dark Hard",
   "workbench.iconTheme": "material-icon-theme",
   "notebook.lineNumbers": "on",
   "window.zoomLevel": 1,
   "editor.bracketPairColorization.enabled": true,
-
-  "files.autoSaveWhenNoErrors": true,
-  "files.autoSave": "onFocusChange",
-  "editor.formatOnSave": false,
-  "workbench.editor.enablePreview": false,
+  "files.autoSave": "onWindowChange",
   "editor.stickyScroll.enabled": true,
+  "search.searchOnType": false,
 
+  // --- Memory / background work ---
+  // Fewer windows restored = fewer renderer + extension-host processes
+  "window.restoreWindows": "one",
+  // Cap open tabs per group; old ones close (and their models/LSP state are freed)
+  "workbench.editor.limit.enabled": true,
+  "workbench.editor.limit.value": 10,
+  "workbench.editor.limit.perEditorGroup": true,
+  // Built-in Copilot / chat (Claude Code doesn't need it)
+  "chat.disableAIFeatures": true,
+  // Don't watch generated / dependency trees
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/.venv/**": true,
+    "**/venv/**": true,
+    "**/__pycache__/**": true,
+    "**/.mypy_cache/**": true,
+    "**/.pytest_cache/**": true,
+    "**/.ruff_cache/**": true,
+    "**/_build/**": true,
+    "**/deps/**": true,
+    "**/.elixir_ls/**": true,
+    "**/__history/**": true,
+    "**/__recovery/**": true,
+    "**/*.dcu": true,
+  },
+  "search.followSymlinks": false,
+  // Background services / nags nobody needs
+  "workbench.enableExperiments": false,
+  "workbench.settings.enableNaturalLanguageSearch": false,
+  "extensions.ignoreRecommendations": true,
+  "npm.autoDetect": "off",
+  "gulp.autoDetect": "off",
+  "grunt.autoDetect": "off",
+  "jake.autoDetect": "off",
+  "typescript.disableAutomaticTypeAcquisition": true,
+  // Pylance: only analyse open files (default, pinned explicitly)
+  "python.analysis.diagnosticMode": "openFilesOnly",
+  // Pylance: essential work only (no background indexing)
+  "python.analysis.languageServerMode": "light",
+  // ElixirLS: Dialyzer PLTs are the big memory user
+  "elixirLS.dialyzerEnabled": false,
+  // Don't keep terminals + scrollback alive across reloads
+  "terminal.integrated.enablePersistentSessions": false,
+  // No background update checks; update manually
+  "extensions.autoUpdate": "off",
+  "extensions.autoCheckUpdates": false,
+  "update.mode": "manual",
   //KeyBindings
   "vim.overrideCopy": true,
   "vim.easymotion": true,
@@ -33,122 +77,154 @@
   "vim.hlsearch": true,
   "vim.leader": "<Space>",
   "vim.handleKeys": {
-    "<C-f>": false
+    "<C-f>": false,
   },
   "vim.normalModeKeyBindingsNonRecursive": [
     {
       "before": ["g", "r"],
-      "commands": ["editor.action.goToReferences"]
+      "commands": ["editor.action.goToReferences"],
+    },
+    {
+      "before": ["g", "i"],
+      "commands": ["editor.action.goToImplementation"],
+    },
+    {
+      "before": ["g", "d"],
+      "commands": ["editor.action.goToDeclaration"],
     },
     {
       "before": ["<S-h>"],
-      "commands": [":bprevious"]
+      "commands": [":bprevious"],
     },
     {
       "before": ["<S-l>"],
-      "commands": [":bnext"]
+      "commands": [":bnext"],
     },
     {
       "before": ["leader", "s"],
-      "commands": [":vsplit"]
+      "commands": [":vsplit"],
     },
     {
       "before": ["leader", "h"],
-      "commands": ["workbench.action.focusLeftGroup"]
+      "commands": ["workbench.action.focusLeftGroup"],
     },
     {
       "before": ["leader", "l"],
-      "commands": ["workbench.action.focusRightGroup"]
+      "commands": ["workbench.action.focusRightGroup"],
     },
     {
       "before": ["leader", "j"],
-      "commands": ["workbench.action.focusBelowGroup"]
+      "commands": ["workbench.action.focusBelowGroup"],
     },
     {
       "before": ["leader", "k"],
-      "commands": ["workbench.action.focusAboveGroup"]
+      "commands": ["workbench.action.focusAboveGroup"],
     },
     {
       "before": ["k"],
-      "after": ["g", "k"]
+      "after": ["g", "k"],
     },
     {
       "before": ["j"],
-      "after": ["g", "j"]
-    }
+      "after": ["g", "j"],
+    },
   ],
   "vim.normalModeKeyBindings": [
     {
       "before": ["<C-d>"],
-      "after": ["<C-d>", "z", "z"]
+      "after": ["<C-d>", "z", "z"],
     },
     {
       "before": ["<C-u>"],
-      "after": ["<C-u>", "z", "z"]
+      "after": ["<C-u>", "z", "z"],
     },
     {
       "before": ["n"],
-      "after": ["n", "z", "z"]
+      "after": ["n", "z", "z"],
     },
     {
       "before": ["N"],
-      "after": ["N", "z", "z"]
+      "after": ["N", "z", "z"],
     },
     {
       "before": ["<leader>", "w"],
-      "commands": ["workbench.action.files.save"]
+      "commands": ["workbench.action.files.save"],
     },
     {
       "before": ["<leader>", "q"],
-      "commands": ["workbench.action.closeActiveEditor"]
+      "commands": ["workbench.action.closeActiveEditor"],
     },
     {
       "before": ["leader", "f", "d"],
-      "commands": ["editor.action.formatDocument"]
+      "commands": ["editor.action.formatDocument"],
     },
     {
       "before": ["<leader>", "e"],
-      "commands": ["workbench.explorer.fileView.focus"]
+      "commands": ["workbench.explorer.fileView.focus"],
     },
     {
       "before": ["leader", "p", "f"],
-      "commands": ["workbench.action.quickOpen"]
+      "commands": ["workbench.action.quickOpen"],
     },
-    { "before": ["leader", "c"], "commands": ["editor.action.commentLine"] },
-    { "before": ["leader", "/"], "commands": [":s/a^"] }
+    {
+      "before": ["leader", "c"],
+      "commands": ["editor.action.commentLine"],
+    },
+    {
+      "before": ["leader", "/"],
+      "commands": [":s/a^"],
+    },
   ],
   "vim.visualModeKeyBindings": [
     // Stay in visual mode while indenting
-    { "before": ["<"], "commands": ["editor.action.outdentLines"] },
-    { "before": [">"], "commands": ["editor.action.indentLines"] },
+    {
+      "before": ["<"],
+      "commands": ["editor.action.outdentLines"],
+    },
+    {
+      "before": [">"],
+      "commands": ["editor.action.indentLines"],
+    },
     // Move selected lines while staying in visual mode
-    { "before": ["J"], "commands": ["editor.action.moveLinesDownAction"] },
-    { "before": ["K"], "commands": ["editor.action.moveLinesUpAction"] },
+    {
+      "before": ["J"],
+      "commands": ["editor.action.moveLinesDownAction"],
+    },
+    {
+      "before": ["K"],
+      "commands": ["editor.action.moveLinesUpAction"],
+    },
     // toggle comment selection
-    { "before": ["leader", "c"], "commands": ["editor.action.commentLine"] },
+    {
+      "before": ["leader", "c"],
+      "commands": ["editor.action.commentLine"],
+    },
     //continue ai tab autocomplete
-    { "before": ["leader", "i"], "commands": ["continue.focusEdit"] },
-    { "before": ["leader", "l"], "commands": ["continue.focusContinueInput"] }
+    {
+      "before": ["leader", "i"],
+      "commands": ["continue.focusEdit"],
+    },
+    {
+      "before": ["leader", "l"],
+      "commands": ["continue.focusContinueInput"],
+    },
   ],
-
   "python.languageServer": "Pylance",
-
   "[jsonc]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
   "[dart]": {
     "editor.formatOnSave": true,
     "editor.formatOnType": true,
     "editor.selectionHighlight": false,
     "editor.tabCompletion": "onlySnippets",
-    "editor.wordBasedSuggestions": "off"
+    "editor.wordBasedSuggestions": "off",
   },
-
   "[json]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
   "[javascript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
   "editor.tokenColorCustomizations": {
     "[*Dark*]": {
@@ -158,17 +234,17 @@
           "scope": "variable.parameter",
           "settings": {
             "fontStyle": "",
-            "foreground": "#c97a31"
-          }
-        }
-      ]
-    }
+            "foreground": "#c97a31",
+          },
+        },
+      ],
+    },
   },
   "editor.semanticTokenColorCustomizations": {
-    "enabled": true
+    "enabled": true,
   },
   "files.associations": {
-    "*.confi3": "i3"
+    "*.confi3": "i3",
   },
   "editor.wordWrap": "off",
   "git.openRepositoryInParentFolders": "never",
@@ -177,32 +253,73 @@
   "python.analysis.inlayHints.pytestParameters": true,
   "python.analysis.inlayHints.variableTypes": true,
   "python.analysis.fixAll": ["source.convertImportFormat"],
-  "python.defaultInterpreterPath": "/home/davi/Projects/router/zte-config-utility/.venv",
+  "python.defaultInterpreterPath": "C:\\Users\\dreis\\AppData\\Local\\Programs\\Python\\Python314\\python.exe",
   "[html]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
   "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
   "[scss]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
-
   "[typescriptreact]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
-  "mise.binPath": "/home/davi/.local/bin/mise",
   "window.commandCenter": false,
   "window.menuBarVisibility": "toggle",
   "workbench.layoutControl.enabled": false,
-  "chat.commandCenter.enabled": false,
   "terminal.external.linuxExec": "alacritty",
   "editor.linkedEditing": true,
   "git.autofetch": false,
-  "liveServer.settings.donotVerifyTags": true,
 
   //Diff Editor
   "diffEditor.renderSideBySide": true,
   "diffEditor.ignoreTrimWhitespace": true,
-  "diffEditor.hideUnchangedRegions.enabled": true,
+
+  "workbench.startupEditor": "none",
+  "[csv (pipe)]": {
+    "editor.inlayHints.maximumLength": 0,
+  },
+  "search.exclude": {
+    "**__recovery**": true,
+    "**/AppData/**": true,
+    "**/.venv": true,
+    "**/venv": true,
+    "**/__pycache__": true,
+    "**/__history": true,
+    "**/_build": true,
+    "**/deps": true,
+  },
+  "[markdown]": {
+    "editor.defaultFormatter": "yzhang.markdown-all-in-one",
+  },
+  "[yaml]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+  },
+
+  // "files.encoding": "windows1252",
+  "files.candidateGuessEncodings": ["utf8", "windows1252"],
+  "files.autoGuessEncoding": true,
+  "files.eol": "\n",
+  "files.insertFinalNewline": false,
+  "files.trimTrailingWhitespace": false,
+
+  "files.autoSaveWhenNoErrors": true,
+
+  "hexeditor.columnWidth": 16,
+  "hexeditor.showDecodedText": true,
+  "hexeditor.defaultEndianness": "little",
+  "hexeditor.inspectorType": "aside",
+
+  "git.autorefresh": true,
+  "git.repositoryScanMaxDepth": 1,
+  "git.statusLimit": 1000,
+  "git.detectSubmodules": false,
+  "git.autoRepositoryDetection": true,
+  "git.untrackedChanges": "hidden",
+  "git.showPushSuccessNotification": false,
+
+  "editor.semanticHighlighting.enabled": false,
+  "diffEditor.useInlineViewWhenSpaceIsLimited": false
 }
