@@ -35,3 +35,8 @@
       glob: true
       path: vscode/*
       relink: true
+    ~/.config/VSCodium/User/:
+      create: true
+      glob: true
+      path: vscode/*
+      relink: true

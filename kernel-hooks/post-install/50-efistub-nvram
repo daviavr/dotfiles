@@ -1,36 +1,59 @@
 #!/bin/sh
-# Create/refresh the firmware boot entry for the just-installed kernel.
+# Reconcile the firmware boot entries and the ESP contents with the kernels
+# present on the ESP. Keeps exactly two entries with stable labels:
+#   "Void Linux - Latest"   -> newest kernel on the ESP
+#   "Void Linux - Fallback" -> second-newest (deleted when only one remains)
+# Recreated entries keep their boot-order position, and Latest is kept ahead
+# of Fallback so the fallback never becomes the default boot. ESP
+# kernel/initramfs copies beyond the two kept versions are pruned, along with
+# stale ESP-root copies left by the packaged hook and stale "Void Linux*"
+# entries from the old per-series naming ("Void Linux with kernel X.Y").
 # Replaces the packaged 50-efibootmgr hook (disable that one with
 # MODIFY_EFI_ENTRIES=0 in /etc/default/efibootmgr-kernel-hook): it hardcodes
 # a loader path without the .efi suffix this firmware requires.
 # Reads DISK, PART and OPTIONS from /etc/default/efibootmgr-kernel-hook.
-# Arguments: $1 pkgname, $2 version.
+# Runs from both post-install (after 40-efistub-copy copies the new kernel)
+# and post-remove (after the removed kernel's copies are deleted); the
+# pkgname/version arguments are ignored, the ESP is the source of truth.
 set -eu
 
-PKGNAME="$1"
-VERSION="$2"
 ROOT="${ROOTDIR:-}"
 ESP="$ROOT/boot/efi/EFI/void"
+ESP_ROOT="$ROOT/boot/efi"
 
 . "$ROOT/etc/default/efibootmgr-kernel-hook"
 
-major="${PKGNAME#linux}"
-label="Void Linux with kernel ${major}"
-loader="\\EFI\\void\\vmlinuz-${VERSION}.efi"
-options="${OPTIONS:-} initrd=\\EFI\\void\\initramfs-${VERSION}.img"
+mountpoint -q "$ESP_ROOT" || { echo "efistub-nvram: ESP not mounted, skipping" >&2; exit 0; }
+[ -d "$ESP" ] || exit 0
 
-mountpoint -q "$ROOT/boot/efi" || { echo "efistub-nvram: ESP not mounted, skipping" >&2; exit 0; }
-if [ ! -f "$ESP/vmlinuz-$VERSION.efi" ] || [ ! -f "$ESP/initramfs-$VERSION.img" ]; then
-    echo "efistub-nvram: kernel or initramfs missing from ESP, skipping" >&2
-    exit 0
-fi
+LATEST_LABEL="Void Linux - Latest"
+FALLBACK_LABEL="Void Linux - Fallback"
+
+# nvme.noacpi=1: the Micron 2500 stops serving writes after s2idle resume when
+# ACPI manages NVMe power (freeze of 2026-12-08). Keep ACPI out of NVMe PM.
+options_base="${OPTIONS:-} nvme.noacpi=1"
 
 args=""
 [ -n "${DISK:-}" ] && args="-d $DISK"
 [ -n "${PART:-}" ] && args="$args -p $PART"
 
-find_entry() {
-    efibootmgr | awk -v label="$label" '
+# Kernel versions with both loader and initramfs on the ESP, newest first.
+versions=$(
+    for kernel in "$ESP"/vmlinuz-*.efi; do
+        [ -f "$kernel" ] || continue
+        name="${kernel##*/}"
+        ver="${name#vmlinuz-}"
+        ver="${ver%.efi}"
+        [ -f "$ESP/initramfs-$ver.img" ] || continue
+        printf '%s\n' "$ver"
+    done | sort -Vr
+)
+set -- $versions
+latest="${1:-}"
+fallback="${2:-}"
+
+find_entry() { # $1: exact label
+    efibootmgr | awk -v label="$1" '
         substr($0, length($0) - length(label)) == " " label {
             print substr($0, 5, 4)
             exit
@@ -38,27 +61,96 @@ find_entry() {
     '
 }
 
-hexnum=$(find_entry)
-bootorder=""
-if [ -n "$hexnum" ]; then
-    bootorder=$(efibootmgr | grep '^BootOrder: ' | cut -c12-)
-    efibootmgr -Bq -b "$hexnum"
+boot_order() {
+    efibootmgr | sed -n 's/^BootOrder: //p'
+}
+
+delete_entry() { # $1: exact label
+    num=$(find_entry "$1")
+    if [ -n "$num" ]; then
+        efibootmgr -Bq -b "$num"
+    fi
+}
+
+# Create/recreate the entry $1 (label) pointing at kernel $2 (version),
+# keeping the old entry's boot-order position when it existed.
+set_entry() {
+    label="$1"
+    ver="$2"
+    old=$(find_entry "$label")
+    order_before=""
+    if [ -n "$old" ]; then
+        order_before=$(boot_order)
+        efibootmgr -Bq -b "$old"
+    fi
+    efibootmgr -qc $args -L "$label" -l "\\EFI\\void\\vmlinuz-$ver.efi" \
+        -u "$options_base initrd=\\EFI\\void\\initramfs-$ver.img"
+    new=$(find_entry "$label")
+    [ -n "$new" ] || { echo "efistub-nvram: recreated entry not found" >&2; exit 1; }
+    if [ -z "$old" ] || [ -z "$order_before" ]; then
+        return 0
+    fi
+    # Put the new number where the old one was.
+    efibootmgr -qo "$(printf '%s' "$order_before" | awk -v old="$old" -v new="$new" '
+        BEGIN { FS = OFS = "," }
+        { for (i = 1; i <= NF; i++) if ($i == old) $i = new; print }
+    ')"
+}
+
+if [ -z "$latest" ]; then
+    delete_entry "$LATEST_LABEL"
+    delete_entry "$FALLBACK_LABEL"
+else
+    # Fallback first: a freshly created entry lands at the front of the boot
+    # order, so creating Latest last keeps it as the default boot.
+    if [ -n "$fallback" ]; then
+        set_entry "$FALLBACK_LABEL" "$fallback"
+    else
+        delete_entry "$FALLBACK_LABEL"
+    fi
+    set_entry "$LATEST_LABEL" "$latest"
+
+    latest_num=$(find_entry "$LATEST_LABEL")
+    fallback_num=$(find_entry "$FALLBACK_LABEL")
+    if [ -n "$latest_num" ] && [ -n "$fallback_num" ]; then
+        order=$(boot_order)
+        fixed=$(printf '%s' "$order" | awk -v l="$latest_num" -v f="$fallback_num" '
+            BEGIN { FS = OFS = "," }
+            {
+                li = fi = 0
+                for (i = 1; i <= NF; i++) { if ($i == l) li = i; if ($i == f) fi = i }
+                if (li && fi && fi < li) { tmp = $li; $li = $fi; $fi = tmp }
+                print
+            }')
+        if [ "$fixed" != "$order" ]; then
+            efibootmgr -qo "$fixed"
+        fi
+    fi
 fi
 
-efibootmgr -qc $args -L "$label" -l "$loader" -u "$options"
+# Drop stale entries from the old per-series naming scheme.
+stale=$(efibootmgr | awk '
+    index($0, "* Void Linux") {
+        if ($0 ~ / Void Linux - Latest$/ || $0 ~ / Void Linux - Fallback$/) next
+        print substr($0, 5, 4)
+    }')
+for num in $stale; do
+    efibootmgr -Bq -b "$num"
+done
 
-# The recreated entry may have a new number; put it where the old entry was.
-if [ -n "$bootorder" ]; then
-    new_hexnum=$(find_entry)
-    [ -n "$new_hexnum" ] || { echo "efistub-nvram: recreated entry not found" >&2; exit 1; }
-
-    updated_bootorder=""
-    old_ifs=$IFS
-    IFS=,
-    for bootnum in $bootorder; do
-        [ "$bootnum" = "$hexnum" ] && bootnum="$new_hexnum"
-        updated_bootorder="${updated_bootorder:+$updated_bootorder,}$bootnum"
-    done
-    IFS=$old_ifs
-    efibootmgr -qo "$updated_bootorder"
-fi
+# Drop ESP copies beyond the two kept versions, and stale ESP-root copies
+# left behind by the packaged hook.
+keep="|${latest}|${fallback}|"
+for f in "$ESP"/vmlinuz-*.efi "$ESP"/initramfs-*.img; do
+    [ -e "$f" ] || continue
+    name="${f##*/}"
+    case "$name" in
+        vmlinuz-*) ver="${name#vmlinuz-}"; ver="${ver%.efi}" ;;
+        *) ver="${name#initramfs-}"; ver="${ver%.img}" ;;
+    esac
+    case "$keep" in
+        *"|$ver|"*) ;;
+        *) rm -f "$f" ;;
+    esac
+done
+rm -f "$ESP_ROOT"/vmlinuz-* "$ESP_ROOT"/initramfs-*.img

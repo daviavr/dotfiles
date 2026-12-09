@@ -102,66 +102,81 @@ with tempfile.TemporaryDirectory(prefix='efistub-hooks-') as tmp:
         return {
             'label': label,
             'loader': rf'\EFI\void\vmlinuz-{version}.efi',
-            'options': 'root=/dev/mock rw ' + rf'initrd=\EFI\void\initramfs-{version}.img',
+            'options': 'root=/dev/mock rw nvme.noacpi=1 ' + rf'initrd=\EFI\void\initramfs-{version}.img',
         }
 
-    label6 = 'Void Linux with kernel 6.18'
-    label7 = 'Void Linux with kernel 7.0'
+    LATEST = 'Void Linux - Latest'
+    FALLBACK = 'Void Linux - Fallback'
 
-    print('create')
-    add_kernel('6.18.60_1')
+    def esp_files():
+        return sorted(p.name for p in esp.iterdir())
+
+    print('create: single kernel gets only the Latest entry')
+    add_kernel('7.3.8_1')
     set_state()
-    run(install_hook, 'linux6.18', '6.18.60_1')
+    run(install_hook, 'linux7.3', '7.3.8_1')
     result = state()
-    assert list(result['entries'].values()) == [entry(label6, '6.18.60_1')], result
+    assert result['entries'] == {'0000': entry(LATEST, '7.3.8_1')}, result
     assert result['order'] == ['0000'], result
 
-    print('refresh')
-    add_kernel('6.18.61_1')
-    set_state(
-        {'0000': entry(label6, '6.18.60_1'), '0001': entry('Other OS', 'other')},
-        ['0000', '0001'], 2,
-    )
-    run(install_hook, 'linux6.18', '6.18.61_1')
+    print('update: previous kernel becomes the Fallback entry')
+    add_kernel('7.3.9_1')
+    run(install_hook, 'linux7.3', '7.3.9_1')
     result = state()
     assert result['entries'] == {
-        '0001': entry('Other OS', 'other'), '0002': entry(label6, '6.18.61_1'),
+        '0001': entry(FALLBACK, '7.3.8_1'), '0002': entry(LATEST, '7.3.9_1'),
     }, result
-    assert result['order'] == ['0002', '0001'], result
+    assert result['order'] == ['0002', '0001'], result  # latest stays default
 
-    print('major upgrade')
-    drop_kernel('6.18.61_1')
-    add_kernel('7.0.0_1')
-    set_state({'0000': entry(label6, '6.18.60_1')}, ['0000'], 1)
-    run(install_hook, 'linux7.0', '7.0.0_1')
+    print('update again: fallback shifts forward, ESP is pruned')
+    add_kernel('7.3.10_1')
+    run(install_hook, 'linux7.3', '7.3.10_1')
     result = state()
-    assert result['order'] == ['0001', '0000'], result
-    assert result['entries']['0001'] == entry(label7, '7.0.0_1'), result
-    drop_kernel('6.18.60_1')
-    run(remove_hook, 'linux6.18', '6.18.60_1')
+    assert result['entries'] == {
+        '0003': entry(FALLBACK, '7.3.9_1'), '0004': entry(LATEST, '7.3.10_1'),
+    }, result
+    assert result['order'] == ['0004', '0003'], result
+    assert esp_files() == [
+        'initramfs-7.3.10_1.img', 'initramfs-7.3.9_1.img',
+        'vmlinuz-7.3.10_1.efi', 'vmlinuz-7.3.9_1.efi',
+    ], esp_files()
+
+    print('remove latest: fallback is promoted, Fallback entry deleted')
+    drop_kernel('7.3.10_1')
+    run(remove_hook, 'linux7.3', '7.3.10_1')
     result = state()
-    assert result['entries'] == {'0001': entry(label7, '7.0.0_1')}, result
-    assert result['order'] == ['0001'], result
+    assert result['entries'] == {'0005': entry(LATEST, '7.3.9_1')}, result
+    assert result['order'] == ['0005'], result
 
-    print('remove old')
-    add_kernel('6.18.59_1')
-    add_kernel('6.18.60_1')
-    set_state({'0000': entry(label6, '6.18.60_1')}, ['0000'], 1)
-    drop_kernel('6.18.59_1')
-    run(remove_hook, 'linux6.18', '6.18.59_1')
-    assert state()['entries'] == {'0000': entry(label6, '6.18.60_1')}, state()
-
-    print('fallback')
-    add_kernel('6.18.59_1')
-    drop_kernel('6.18.60_1')
-    run(remove_hook, 'linux6.18', '6.18.60_1')
+    print('remove last: both entries are deleted')
+    drop_kernel('7.3.9_1')
+    run(remove_hook, 'linux7.3', '7.3.9_1')
     result = state()
-    assert result['entries'] == {'0001': entry(label6, '6.18.59_1')}, result
-    assert result['order'] == ['0001'], result
+    assert result['entries'] == {}, result
+    assert result['order'] == [], result
 
-    print('unmounted')
+    print('migration: stale per-series entries are replaced')
+    add_kernel('7.3.9_1')
+    add_kernel('7.3.10_1')
+    set_state(
+        {
+            '0000': entry('Void Linux with kernel 7.3', '7.3.9_1'),
+            '0001': entry('Other OS', 'other'),
+        },
+        ['0001', '0000'], 2,
+    )
+    run(install_hook, 'linux7.3', '7.3.10_1')
+    result = state()
+    assert result['entries'] == {
+        '0001': entry('Other OS', 'other'),
+        '0002': entry(FALLBACK, '7.3.9_1'),
+        '0003': entry(LATEST, '7.3.10_1'),
+    }, result
+    assert result['order'] == ['0003', '0002', '0001'], result
+
+    print('unmounted: nothing is touched')
     set_state()
-    run(install_hook, 'linux7.0', '7.0.0_1', {'MOCK_MOUNTPOINT_STATUS': '1'})
+    run(install_hook, 'linux7.3', '7.3.10_1', {'MOCK_MOUNTPOINT_STATUS': '1'})
     assert state()['entries'] == {}, state()
 
-print('All 6 mocked NVRAM scenarios passed.')
+print('All 7 mocked NVRAM scenarios passed.')

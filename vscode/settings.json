@@ -20,7 +20,7 @@
 
   "files.autoSaveWhenNoErrors": true,
   "files.autoSave": "onFocusChange",
-  "editor.formatOnSave": true,
+  "editor.formatOnSave": false,
   "workbench.editor.enablePreview": false,
   "editor.stickyScroll.enabled": true,
 
@@ -205,26 +205,4 @@
   "diffEditor.renderSideBySide": true,
   "diffEditor.ignoreTrimWhitespace": true,
   "diffEditor.hideUnchangedRegions.enabled": true,
-
-  //Java
-  "java.configuration.runtimes": [
-    {
-      "name": "JavaSE-17",
-      "path": "/home/davi/.local/share/mise/installs/java/17",
-      "default": true
-    },
-    {
-      "name": "JavaSE-21",
-      "path": "/home/davi/.local/share/mise/installs/java/21"
-    }
-  ],
-
-  "java.help.firstView": "none",
-  "java.help.showReleaseNotes": false,
-  "java.debug.settings.debugSupportOnDecompiledSource": "off",
-  "java.server.launchMode": "Standard",
-  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx1G -Xms100m -Xlog:disable",
-  "java.autobuild.enabled": false,
-  "java.configuration.detectJdksAtStart": false,
-  "java.format.enabled": false
 }

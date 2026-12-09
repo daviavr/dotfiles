@@ -151,9 +151,11 @@ Then re-login (group + full session re-setup) and check `wpctl status`,
 ## 4. EFISTUB: sync kernel + initramfs to the ESP (kernel hooks)
 
 This firmware only loads `*.efi` files from the ESP, while Void installs
-kernels to `/boot`. The firmware boot entry loads
-`\EFI\void\vmlinuz-<ver>.efi` with `initrd=\EFI\void\initramfs-<ver>.img`,
-so the hooks keep `/boot/efi/EFI/void/` in sync. Kernel packages run
+kernels to `/boot`. Two firmware boot entries with stable labels load
+`\EFI\void\vmlinuz-<ver>.efi` with `initrd=\EFI\void\initramfs-<ver>.img`:
+`Void Linux - Latest` (newest kernel on the ESP) and `Void Linux - Fallback`
+(second-newest). The hooks keep `/boot/efi/EFI/void/` in sync and prune
+everything beyond those two versions. Kernel packages run
 executable hooks in `/etc/kernel.d/{pre,post}-{install,remove}/` in name
 order, with arguments `$1 pkgname` (e.g. `linux6.18`) and `$2 version`
 (e.g. `6.18.59_1`). The dracut hook (`20-initramfs`) runs first, so the
@@ -163,21 +165,30 @@ initramfs exists by the time the copy hooks run. Hooks live in
 - `post-install/40-efistub-copy` — copies `/boot/vmlinuz-<ver>` to
   `/boot/efi/EFI/void/vmlinuz-<ver>.efi` and the initramfs to the same
   directory (creates it if needed; skips safely if the ESP is not mounted).
-- `post-install/50-efistub-nvram` — creates/recreates the firmware boot entry
-  (`Void Linux with kernel <major>`) with loader
-  `\EFI\void\vmlinuz-<ver>.efi` and `initrd=\EFI\void\initramfs-<ver>.img`,
-  preserving its boot-order position even if its boot number changes. Skips
-  NVRAM changes if the ESP or copied files are unavailable. Replaces the
-  packaged `50-efibootmgr` hook, which would otherwise rewrite the entry on
-  every kernel update to point at `/vmlinuz-<ver>` on the ESP root — wrong
-  directory, no `.efi`. Reads `DISK`, `PART`, `OPTIONS` from
+- `post-install/50-efistub-nvram` — reconciles the NVRAM entries and the ESP
+  with the kernels actually on the ESP: (re)creates `Void Linux - Latest` and
+  `Void Linux - Fallback`, keeping each recreated entry's boot-order position
+  and Latest ahead of Fallback so the fallback never becomes the default
+  boot; deletes the Fallback entry when only one kernel remains; prunes ESP
+  kernel/initramfs copies beyond the two kept versions, stale ESP-root copies
+  left by the packaged hook, and stale `Void Linux*` entries from the old
+  per-series naming. Adds `nvme.noacpi=1` to the options — the Micron 2500
+  stops serving writes after s2idle resume when ACPI manages NVMe power
+  (freeze of 2026-12-08). Skips NVRAM changes if the ESP is not mounted.
+  Replaces the packaged `50-efibootmgr` hook, which would otherwise rewrite
+  entries on every kernel update to point at `/vmlinuz-<ver>` on the ESP
+  root — wrong directory, no `.efi`. Reads `DISK`, `PART`, `OPTIONS` from
   `/etc/default/efibootmgr-kernel-hook`.
-- `post-remove/40-efistub-copy` / `post-remove/50-efistub-nvram` — delete the
-  ESP copies and update the firmware entry when a kernel package is removed.
-  The NVRAM hook only touches an entry pointing at the removed version: it
-  recreates the entry for the latest remaining kernel in the same series, or
-  deletes it when none remain. Entries for other series are left alone, so old
-  kernels can be removed safely after a major upgrade.
+- `post-remove/40-efistub-copy` — deletes the removed kernel's ESP copies.
+- `post-remove/50-efistub-nvram` — runs the post-install reconcile, so
+  removing the latest kernel promotes the fallback to `Void Linux - Latest`,
+  and removing the last kernel deletes both entries.
+
+Only the two newest kernel versions stay bootable; ESP copies of older ones
+are pruned on every install/remove even if their packages are still
+installed. Remove superseded kernel packages (e.g. an old series) explicitly
+with `sudo xbps-remove linux<X.Y>` — the hooks then clean up their entries
+and ESP copies.
 
 Install / update (needs root):
 
@@ -193,9 +204,8 @@ sudo sed -i 's/^MODIFY_EFI_ENTRIES=1/MODIFY_EFI_ENTRIES=0/' /etc/default/efiboot
 Apply to the currently installed kernel without reinstalling it:
 
 ```sh
-sudo /etc/kernel.d/post-install/40-efistub-copy linux6.18 6.18.59_1
-sudo /etc/kernel.d/post-install/50-efistub-nvram linux6.18 6.18.59_1
-sudo rm -f /boot/efi/vmlinuz-6.18.59_1 /boot/efi/initramfs-6.18.59_1  # stale ESP-root copies
-ls -l /boot/efi/EFI/void/
-sudo efibootmgr -v                        # entry should point to \EFI\void\vmlinuz-...efi
+sudo /etc/kernel.d/post-install/40-efistub-copy linux7.3 7.3.8_1
+sudo /etc/kernel.d/post-install/50-efistub-nvram linux7.3 7.3.8_1
+ls -l /boot/efi/EFI/void/                 # only the two newest versions
+sudo efibootmgr -v                        # "Void Linux - Latest" / "- Fallback"
 ```
