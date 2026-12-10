@@ -143,6 +143,7 @@ sudo xbps-install -S socklog-void
 sudo ln -s /etc/sv/socklog-unix /var/service/
 sudo ln -s /etc/sv/nanoklogd /var/service/
 sudo usermod -aG socklog davi
+sudo usermod -aG video davi   # backlight: 90-brightnessctl.rules makes it group-writable by video
 ```
 
 Then re-login (group + full session re-setup) and check `wpctl status`,

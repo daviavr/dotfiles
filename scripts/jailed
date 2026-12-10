@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -eq 0 ]]; then
+  echo "Usage: jailed <command...>" >&2
+  exit 1
+fi
+
+JAIL_ABS="$(realpath "$PWD")"
+KIMI_HOME="$HOME/.kimi-code"
+
+exec bwrap \
+  --ro-bind /usr /usr \
+  --symlink usr/lib /lib \
+  --symlink usr/lib64 /lib64 \
+  --symlink usr/bin /bin \
+  --symlink usr/sbin /sbin \
+  --bind "$KIMI_HOME" "$KIMI_HOME" \
+  --ro-bind /etc/resolv.conf /etc/resolv.conf \
+  --ro-bind /etc/ssl /etc/ssl \
+  --proc /proc \
+  --dev /dev \
+  --tmpfs /tmp \
+  --tmpfs /tmp/jail-home \
+  --tmpfs /tmp/jail-cache \
+  --tmpfs /tmp/jail-work \
+  --bind "$JAIL_ABS" /workspace \
+  --chdir /tmp/jail-work \
+  --unshare-pid \
+  --die-with-parent \
+  --clearenv \
+  --setenv PATH "$KIMI_HOME/bin:/usr/local/bin:/usr/bin:/bin" \
+  --setenv HOME "/tmp/jail-home" \
+  --setenv XDG_CACHE_HOME "/tmp/jail-cache" \
+  --setenv KIMI_CODE_HOME "$KIMI_HOME" \
+  --setenv TERM "xterm-256color" \
+  --setenv COLORTERM "truecolor" \
+  -- "$@"
