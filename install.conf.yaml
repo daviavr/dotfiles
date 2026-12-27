@@ -9,6 +9,11 @@
     ~/.p10k.zsh: p10k.zsh
     ~/.zsh_plugins.txt: zsh_plugins.txt
     ~/.antidote: antidote
+    ~/.ssh: 
+      create: true
+      glob: true
+      path: ssh/*
+      relink: true
     ~/.gitconfig: gitconfig
     ~/.tmux.conf: tmux.conf
     ~/.local/scripts: scripts
