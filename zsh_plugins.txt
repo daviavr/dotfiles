@@ -16,3 +16,4 @@ romkatv/powerlevel10k
 
 # fish like utilities
 zsh-users/zsh-autosuggestions
+zsh-users/zsh-syntax-highlighting
