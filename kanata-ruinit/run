@@ -13,8 +13,32 @@ if [ ! -f "$CONFIG_FILE" ]; then
     exit 1
 fi
 
+# Wait for the supervised udevd before creating kanata's virtual keyboard.
+# At boot runit restarts udevd in parallel with this service. If the virtual
+# keyboard appears while no udevd is listening, its event is lost and libinput
+# (niri) ignores it, while kanata has already grabbed the real keyboard.
+# The TTY/ly reads from the kernel directly, so it keeps working.
+udevd_ready() {
+    read -r pid < /run/runit/supervise.udevd/pid || return 1
+    # Until the run script execs udevd, comm is still "run"
+    read -r comm < "/proc/$pid/comm" || return 1
+    [ "$comm" = udevd ] || return 1
+    # Answered from udevd's main loop, so it is also receiving device events
+    udevadm control --reload --timeout=2
+}
+
+tries=0
+until udevd_ready 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 100 ]; then
+        echo "WARNING: udevd not ready, starting kanata anyway"
+        break
+    fi
+    sleep 0.05
+done
+
 echo "Starting kanata..."
 
 # Use chpst to drop privileges if desired (e.g., -u username) 
 # or execute directly if running as root
-exec chpst -u "$RUN_USER":"$RUN_USER:uinput:input" "$KANATA_BIN" --cfg "$CONFIG_FILE" --quiet
+exec chpst -u "$RUN_USER":"$RUN_USER:uinput:input" "$KANATA_BIN" --cfg "$CONFIG_FILE" --quiet --no-wait --nodelay

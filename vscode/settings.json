@@ -321,5 +321,6 @@
   "git.showPushSuccessNotification": false,
 
   "editor.semanticHighlighting.enabled": false,
-  "diffEditor.useInlineViewWhenSpaceIsLimited": false
+  "diffEditor.useInlineViewWhenSpaceIsLimited": false,
+  "zig.zls.enabled": "on"
 }

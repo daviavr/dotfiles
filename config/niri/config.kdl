@@ -16,6 +16,10 @@ cursor {
 
 spawn-at-startup "/usr/sbin/noctalia"
 spawn-at-startup "/usr/sbin/fcitx5"
+// Keep a windowless ghostty running so new windows (Mod+Return) open from the
+// already initialized process. Equivalent of ghostty's systemd user unit; it
+// starts here rather than as a turnstile service to inherit niri's environment.
+spawn-at-startup "ghostty" "--gtk-single-instance=true" "--initial-window=false" "--quit-after-last-window-closed=false"
 
 // SSH_AUTH_SOCK points at the socket of the gcr-ssh-agent turnstiled user
 // service (~/.config/service/gcr-ssh-agent). Setting it here covers
