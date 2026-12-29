@@ -3,11 +3,6 @@ Host github.com
    IdentityFile ~/.ssh/github
    IdentitiesOnly yes
 
-Host 192.168.10.110
-   User core
-   IdentityFile ~/.ssh/local-master
-   IdentitiesOnly yes
-
 Host kindle
    HostName 192.168.15.244
    User root
@@ -15,5 +10,5 @@ Host kindle
 
 Host 192.168.10.*
    User root  
-   IdentityFile ~/.ssh/routers
+   IdentityFile ~/.ssh/local-master
 
